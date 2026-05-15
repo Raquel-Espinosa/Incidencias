@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Registro de Incidencias | CEDIS Petco</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        petcoBlue: '#001952',
+                        petcoRed: '#E31837',
+                        petcoLight: '#F3F4F6'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (Excel Export) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- jsPDF & AutoTable (PDF Export) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F3F4F6; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .sidebar-item.active { background-color: rgba(255,255,255,0.1); border-left: 4px solid #E31837; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+
+        /* Loader */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #E31837;
+            width: 20px;
+            height: 20px;
+            -webkit-animation: spin 1s linear infinite;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .page-loader {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(255,255,255,0.9); z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .page-loader .spinner {
+            width: 50px; height: 50px; border-width: 5px; margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased h-screen overflow-hidden flex">
+
+    <!-- Full Page Loader -->
+    <div id="main-loader" class="page-loader hidden">
+        <div class="loader spinner"></div>
+        <h2 class="text-xl font-bold text-petcoBlue">Cargando Sistema...</h2>
+        <p class="text-sm text-gray-500 mt-2">Conectando con base de datos</p>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-view" class="w-full h-full flex items-center justify-center bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=2070&auto=format&fit=crop');">
+        <div class="absolute inset-0 bg-petcoBlue bg-opacity-80"></div>
+        
+        <div class="relative z-10 w-full max-w-md p-8 glass-panel rounded-2xl shadow-2xl m-4">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-petcoRed rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                    <i class="fa-solid fa-paw text-white text-4xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-petcoBlue">CEDIS Petco</h1>
+                <p class="text-gray-500 text-sm mt-1">Sistema de Registro de Incidencias</p>
+            </div>
+
+            <form id="login-form" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Usuario</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fa-solid fa-user text-gray-400"></i>
+                        </div>
+                        <input type="text" id="login-user" required class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-petcoRed focus:border-petcoRed sm:text-sm" placeholder="Ingrese su usuario">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fa-solid fa-lock text-gray-400"></i>
+                        </div>
+                        <input type="password" id="login-pass" required class="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-petcoRed focus:border-petcoRed sm:text-sm" placeholder="••••••••">
+                    </div>
+                </div>
+
+                <button type="submit" id="btn-login" class="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-petcoRed hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-petcoRed transition-colors">
+                    Iniciar Sesión
+                </button>
+            </form>
+            <div class="mt-6 text-center text-xs text-gray-400">
+                &copy; 2024 Petco México. Uso interno exclusivo.
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP SCREEN -->
+    <div id="app-view" class="hidden w-full h-full flex-row">
+        
+        <!-- Sidebar -->
+        <aside class="absolute z-20 h-full w-64 bg-petcoBlue text-white flex flex-col transition-transform duration-300 -translate-x-full md:relative md:translate-x-0 md:z-auto" id="sidebar">
+            <div class="h-16 flex items-center px-6 border-b border-blue-800 shrink-0">
+                <i class="fa-solid fa-paw text-petcoRed text-2xl mr-3"></i>
+                <span class="font-bold text-lg tracking-wide">CEDIS INC</span>
+            </div>
+            
+            <div class="p-4 border-b border-blue-800 shrink-0">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-blue-800 rounded-full w-10 h-10 flex items-center justify-center text-xl font-bold" id="user-initial">A</div>
+                    <div>
+                        <p class="text-sm font-medium leading-none" id="user-name">Usuario</p>
+                        <p class="text-xs text-blue-300 mt-1" id="user-role">Auditor</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 py-4 space-y-1 overflow-y-auto">
+                <a href="#" data-target="view-dashboard" class="sidebar-item flex items-center px-6 py-3 text-sm text-gray-300 hover:text-white hover:bg-blue-900 transition-colors">
+                    <i class="fa-solid fa-chart-pie w-6"></i> Dashboard
+                </a>
+                <a href="#" data-target="view-capture" class="sidebar-item active flex items-center px-6 py-3 text-sm text-gray-300 hover:text-white hover:bg-blue-900 transition-colors">
+                    <i class="fa-solid fa-pen-to-square w-6"></i> Captura
+                </a>
+                <a href="#" data-target="view-history" id="nav-history" class="sidebar-item flex items-center px-6 py-3 text-sm text-gray-300 hover:text-white hover:bg-blue-900 transition-colors">
+                    <i class="fa-solid fa-table-list w-6"></i> Histórico
+                </a>
+                <a href="#" data-target="view-reportes" id="nav-reportes" class="sidebar-item flex items-center px-6 py-3 text-sm text-gray-300 hover:text-white hover:bg-blue-900 transition-colors">
+                    <i class="fa-solid fa-file-invoice w-6"></i> Reportes
+                </a>
+                <a href="#" data-target="view-users" id="nav-users" class="sidebar-item hidden items-center px-6 py-3 text-sm text-gray-300 hover:text-white hover:bg-blue-900 transition-colors">
+                    <i class="fa-solid fa-users-gear w-6"></i> Usuarios
+                </a>
+            </nav>
+
+            <div class="p-4 border-t border-blue-800 shrink-0">
+                <button id="btn-logout" class="flex items-center w-full px-4 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-blue-900 rounded transition-colors">
+                    <i class="fa-solid fa-arrow-right-from-bracket w-6"></i> Cerrar Sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col h-full overflow-hidden bg-petcoLight w-full">
+            
+            <!-- Mobile Header -->
+            <header class="h-16 bg-white shadow-sm flex items-center justify-between px-4 md:hidden shrink-0">
+                <div class="flex items-center">
+                    <i class="fa-solid fa-paw text-petcoRed text-xl mr-2"></i>
+                    <span class="font-bold text-petcoBlue">CEDIS Petco</span>
+                </div>
+                <button id="btn-mobile-menu" class="text-gray-500 hover:text-gray-700">
+                    <i class="fa-solid fa-bars text-2xl"></i>
+                </button>
+            </header>
+
+            <!-- Scrollable Content Container -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-8 relative">
+                
+                <!-- ============================================== -->
+                <!-- 1. DASHBOARD VIEW                              -->
+                <!-- ============================================== -->
+                <section id="view-dashboard" class="hidden space-y-6">
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-800">Dashboard General</h2>
+                            <p class="text-sm text-gray-500">Indicadores clave de rendimiento (KPIs)</p>
+                        </div>
+                        <button onclick="loadDashboard()" class="text-petcoBlue hover:text-blue-800 text-sm font-medium flex items-center">
+                            <i class="fa-solid fa-rotate-right mr-1"></i> Actualizar
+                        </button>
+                    </div>
+
+                    <!-- Tarjetas KPI -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-blue-500">
+                            <div class="text-sm font-medium text-gray-500">Total Incidencias</div>
+                            <div class="mt-2 flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-gray-900" id="kpi-total">0</span>
+                                <span class="text-sm text-gray-500">Histórico</span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-red-500">
+                            <div class="text-sm font-medium text-gray-500">Costo Total Merma</div>
+                            <div class="mt-2 flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-gray-900" id="kpi-costo">$0</span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-yellow-500">
+                            <div class="text-sm font-medium text-gray-500">Incidencias Abiertas</div>
+                            <div class="mt-2 flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-gray-900" id="kpi-abiertas">0</span>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-green-500">
+                            <div class="text-sm font-medium text-gray-500">Incidencias Cerradas</div>
+                            <div class="mt-2 flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-gray-900" id="kpi-cerradas">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Gráficas -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-xl shadow-sm p-5">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4">Costo de Merma por Área</h3>
+                            <div class="relative h-64 w-full">
+                                <canvas id="chartArea"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-5">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4">Pareto: Top Empleados (Costo)</h3>
+                            <div class="relative h-64 w-full">
+                                <canvas id="chartPareto"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================================== -->
+                <!-- 2. CAPTURE VIEW                                -->
+                <!-- ============================================== -->
+                <section id="view-capture" class="hidden space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-gray-800">Captura de Incidencia</h2>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div class="bg-blue-50 px-6 py-4 border-b border-blue-100 flex justify-between items-center">
+                            <h3 class="font-semibold text-petcoBlue flex items-center">
+                                <i class="fa-solid fa-clipboard-list mr-2"></i> Formulario de Registro
+                            </h3>
+                            <span class="text-xs font-mono bg-white px-2 py-1 rounded text-gray-500 border border-gray-200">FOLIO AUTOGENERADO</span>
+                        </div>
+                        
+                        <form id="form-capture" class="p-6">
+                            
+                            <!-- Sección 1: Datos Generales -->
+                            <h4 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 border-b pb-2">1. Detalles de Incidencia</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Fecha y Hora</label>
+                                    <input type="datetime-local" id="cap-datetime" readonly class="w-full border border-gray-300 rounded-lg p-2.5 bg-gray-50 text-gray-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Área <span class="text-red-500">*</span></label>
+                                    <select id="cap-area" required class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-petcoBlue focus:border-petcoBlue">
+                                        <option value="">Seleccione área...</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Motivo <span class="text-red-500">*</span></label>
+                                    <select id="cap-motivo" required disabled class="w-full border border-gray-300 rounded-lg p-2.5 bg-gray-50 focus:ring-petcoBlue focus:border-petcoBlue">
+                                        <option value="">Primero seleccione área...</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Sección 2: Personal -->
+                            <h4 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 border-b pb-2">2. Personal Involucrado</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">No. Empleado <span class="text-red-500">*</span></label>
+                                    <div class="relative">
+                                        <input type="number" id="cap-emp-num" required class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-petcoBlue focus:border-petcoBlue" placeholder="Ej. 12345">
+                                        <div id="spinner-emp" class="absolute right-3 top-3 hidden loader w-5 h-5 border-2 border-t-petcoBlue"></div>
+                                    </div>
+                                </div>
+                                <div class="md:col-span-3">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Nombre Completo</label>
+                                    <input type="text" id="cap-emp-nombre" readonly class="w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 text-gray-700 font-medium">
+                                </div>
+                                
+                                <div class="md:col-span-1">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Área del Empleado</label>
+                                    <input type="text" id="cap-emp-area" readonly class="w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 text-gray-700 text-sm">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Subgerente</label>
+                                    <input type="text" id="cap-emp-subg" readonly class="w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 text-gray-700 text-sm">
+                                </div>
+                                <div class="md:col-span-1">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Supervisor</label>
+                                    <input type="text" id="cap-emp-sup" readonly class="w-full border border-gray-200 rounded-lg p-2.5 bg-gray-50 text-gray-700 text-sm">
+                                </div>
+                            </div>
+
+                            <!-- Sección 3: Materiales Múltiples (CARRITO) -->
+                            <h4 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-4 border-b pb-2 flex justify-between">
+                                <span>3. Material Auditado</span>
+                                <span class="text-petcoRed normal-case font-normal text-xs">* Puede agregar varios</span>
+                            </h4>
+                            <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 mb-6">
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                                    <div class="md:col-span-3">
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">No. Material</label>
+                                        <div class="relative">
+                                            <input type="number" id="cap-mat-num" class="w-full border border-gray-300 rounded p-2 focus:ring-petcoBlue focus:border-petcoBlue text-sm">
+                                            <div id="spinner-mat" class="absolute right-2 top-2 hidden loader w-4 h-4 border-2 border-t-petcoBlue"></div>
+                                        </div>
+                                    </div>
+                                    <div class="md:col-span-5">
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Descripción</label>
+                                        <input type="text" id="cap-mat-desc" readonly class="w-full border border-gray-200 rounded p-2 bg-gray-100 text-gray-600 text-sm">
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Precio Unit.</label>
+                                        <input type="text" id="cap-mat-precio" readonly class="w-full border border-gray-200 rounded p-2 bg-gray-100 text-gray-600 text-sm">
+                                    </div>
+                                    <div class="md:col-span-1">
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Cant.</label>
+                                        <input type="number" id="cap-mat-qty" min="1" value="1" class="w-full border border-gray-300 rounded p-2 focus:ring-petcoBlue focus:border-petcoBlue text-sm">
+                                    </div>
+                                    <div class="md:col-span-1">
+                                        <button type="button" id="btn-add-mat" class="w-full bg-petcoBlue text-white rounded p-2 hover:bg-blue-800 disabled:opacity-50 transition-colors" disabled>
+                                            <i class="fa-solid fa-plus"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                
+                                <!-- Tabla de Materiales Agregados -->
+                                <div class="mt-4 overflow-x-auto">
+                                    <table class="w-full text-sm text-left text-gray-500 border bg-white">
+                                        <thead class="text-xs text-gray-700 bg-gray-100 border-b">
+                                            <tr>
+                                                <th class="px-3 py-2">Material</th>
+                                                <th class="px-3 py-2 text-center">Cant</th>
+                                                <th class="px-3 py-2 text-right">Unitario</th>
+                                                <th class="px-3 py-2 text-right">Total</th>
+                                                <th class="px-3 py-2 text-center">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="lista-materiales-body">
+                                            <tr id="empty-mat-row"><td colspan="5" class="px-3 py-4 text-center text-gray-400 italic">No hay materiales agregados</td></tr>
+                                        </tbody>
+                                        <tfoot class="bg-gray-50 border-t font-bold">
+                                            <tr>
+                                                <td colspan="3" class="px-3 py-2 text-right">GRAN TOTAL INCIDENCIA:</td>
+                                                <td class="px-3 py-2 text-right text-petcoRed text-base" id="gran-total-display">$0.00</td>
+                                                <td></td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Sección 4: Observaciones -->
+                            <div class="mb-8">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
+                                <textarea id="cap-obs" rows="3" class="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-petcoBlue focus:border-petcoBlue" placeholder="Detalles adicionales de la incidencia..."></textarea>
+                            </div>
+
+                            <!-- Botones -->
+                            <div class="flex justify-end space-x-3 pt-4 border-t">
+                                <button type="button" id="btn-clear-form" class="px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50">
+                                    Limpiar
+                                </button>
+                                <button type="submit" class="px-6 py-2 border border-transparent shadow-sm text-sm font-medium rounded-lg text-white bg-petcoRed hover:bg-red-700 flex items-center">
+                                    <i class="fa-solid fa-floppy-disk mr-2"></i> Registrar Incidencia
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- ============================================== -->
+                <!-- 3. HISTORY VIEW                                -->
+                <!-- ============================================== -->
+                <section id="view-history" class="hidden space-y-6">
+                    <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+                        <h2 class="text-2xl font-bold text-gray-800">Histórico de Incidencias</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="exportToExcel()" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700 shadow-sm flex items-center transition-colors">
+                                <i class="fa-solid fa-file-excel mr-2"></i> Excel
+                            </button>
+                            <button onclick="loadHistory()" class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 shadow-sm transition-colors">
+                                <i class="fa-solid fa-rotate-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filtros -->
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <input type="text" id="hist-search" placeholder="Buscar por Folio o Empleado..." class="w-full border border-gray-300 rounded-lg p-2 text-sm">
+                        </div>
+                        <div>
+                            <select id="hist-filter-area" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
+                                <option value="">Todas las Áreas</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Tabla -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left text-gray-600 min-w-[800px]">
+                                <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b">
+                                    <tr>
+                                        <th class="px-6 py-3">Folio / Fecha</th>
+                                        <th class="px-6 py-3">Área / Motivo</th>
+                                        <th class="px-6 py-3">Empleado</th>
+                                        <th class="px-6 py-3">Costo Total</th>
+                                        <th class="px-6 py-3">Estatus</th>
+                                        <th class="px-6 py-3 text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-table-body" class="divide-y divide-gray-200">
+                                    <!-- Dynamic content -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="p-4 border-t border-gray-100 text-sm text-gray-500 flex justify-between items-center">
+                            <span id="hist-count">Mostrando 0 registros</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================================== -->
+                <!-- 4. REPORTES VIEW                               -->
+                <!-- ============================================== -->
+                <section id="view-reportes" class="hidden space-y-6">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-800">Generador de Reportes</h2>
+                            <p class="text-sm text-gray-500">Exporte datos consolidados aplicando filtros específicos por fecha y área</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Panel de Filtros -->
+                        <div class="md:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                            <h3 class="font-semibold text-gray-800 border-b pb-3 mb-4 flex items-center">
+                                <i class="fa-solid fa-filter text-petcoBlue mr-2"></i> Parámetros del Reporte
+                            </h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Año</label>
+                                    <select id="rep-year" onchange="updateReportSummary()" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-petcoBlue">
+                                        <option value="">Todos los Años</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Mes</label>
+                                    <select id="rep-month" onchange="updateReportSummary()" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-petcoBlue">
+                                        <option value="">Todos los Meses</option>
+                                        <option value="0">Enero</option>
+                                        <option value="1">Febrero</option>
+                                        <option value="2">Marzo</option>
+                                        <option value="3">Abril</option>
+                                        <option value="4">Mayo</option>
+                                        <option value="5">Junio</option>
+                                        <option value="6">Julio</option>
+                                        <option value="7">Agosto</option>
+                                        <option value="8">Septiembre</option>
+                                        <option value="9">Octubre</option>
+                                        <option value="10">Noviembre</option>
+                                        <option value="11">Diciembre</option>
+                                    </select>
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Área Específica (Opcional)</label>
+                                    <select id="rep-area" onchange="updateReportSummary()" class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-petcoBlue">
+                                        <option value="">Todas las Áreas</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Resumen y Acción -->
+                        <div class="bg-blue-50 rounded-xl shadow-sm border border-blue-100 p-6 flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-semibold text-petcoBlue border-b border-blue-200 pb-3 mb-4">Resumen de Extracción</h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <span class="block text-xs text-gray-500 uppercase font-bold">Total Materiales</span>
+                                        <span class="text-2xl font-bold text-gray-800" id="rep-count">0</span>
+                                    </div>
+                                    <div>
+                                        <span class="block text-xs text-gray-500 uppercase font-bold">Costo Acumulado</span>
+                                        <span class="text-2xl font-bold text-petcoRed" id="rep-total">$0.00</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="exportReportToExcel()" class="mt-6 w-full bg-green-600 text-white rounded-lg py-3 font-medium hover:bg-green-700 shadow-md flex items-center justify-center transition-colors">
+                                <i class="fa-solid fa-file-excel mr-2 text-lg"></i> Descargar Excel
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============================================== -->
+                <!-- 5. USERS VIEW (Admin Only)                     -->
+                <!-- ============================================== -->
+                <section id="view-users" class="hidden space-y-6">
+                    <div class="flex justify-between items-center">
+                        <h2 class="text-2xl font-bold text-gray-800">Gestión de Usuarios</h2>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Formulario Crear -->
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                            <h3 class="font-semibold text-gray-800 border-b pb-2 mb-4">Nuevo Usuario</h3>
+                            <form id="form-user" class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">No. Empleado (Para auto-llenado)</label>
+                                    <div class="flex space-x-2">
+                                        <input type="number" id="us-emp-num" class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-petcoBlue">
+                                        <button type="button" id="btn-search-us-emp" class="bg-gray-200 px-3 rounded hover:bg-gray-300 transition-colors"><i class="fa-solid fa-magnifying-glass"></i></button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Nombre</label>
+                                    <input type="text" id="us-nombre" required class="w-full border border-gray-300 rounded p-2 text-sm bg-gray-50" readonly>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Área</label>
+                                    <input type="text" id="us-area" required class="w-full border border-gray-300 rounded p-2 text-sm bg-gray-50" readonly>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Rol de Sistema</label>
+                                    <select id="us-rol" required class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-petcoBlue">
+                                        <option value="Auditor">Auditor</option>
+                                        <option value="Administrador">Administrador</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Nombre de Usuario (Login)</label>
+                                    <input type="text" id="us-user" required class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-petcoBlue">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Contraseña</label>
+                                    <input type="password" id="us-pass" required class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-petcoBlue">
+                                </div>
+                                <button type="submit" class="w-full bg-petcoBlue text-white rounded p-2 text-sm font-medium hover:bg-blue-800 transition-colors">
+                                    Crear Usuario
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Lista de Usuarios -->
+                        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                            <div class="p-4 border-b flex justify-between items-center bg-gray-50">
+                                <h3 class="font-semibold text-gray-800">Directorio de Accesos</h3>
+                                <button onclick="loadUsuarios()" class="text-gray-500 hover:text-petcoBlue transition-colors"><i class="fa-solid fa-rotate-right"></i></button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm text-left">
+                                    <thead class="text-xs text-gray-700 uppercase bg-gray-100">
+                                        <tr>
+                                            <th class="px-4 py-3">Usuario / Nombre</th>
+                                            <th class="px-4 py-3">Rol / Área</th>
+                                            <th class="px-4 py-3">Estatus</th>
+                                            <th class="px-4 py-3 text-center">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="users-table-body" class="divide-y divide-gray-100">
+                                        <!-- Dynamic rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONSTANTES Y ESTADO GLOBAL
+        // ==========================================
+        const GOOGLE_APP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxpFhRfTfxEgIlCHnlnVe9yCefe--ViRxaCN3iEHDtn46Huds8HwJD5KBlpmMw5RHP1/exec";
+        
+        const AppState = {
+            currentUser: null,
+            areas: [],
+            tiposIncidencia: {},
+            incidencias: [],
+            usuarios: []
+        };
+
+        let listaMateriales = []; // Carrito de materiales actual
+
+        // Utilidad para llamadas a Google Apps Script
+        async function apiCall(action, params = {}) {
+            let url = new URL(GOOGLE_APP_SCRIPT_URL);
+            let options = { redirect: "follow" };
+
+            // Usar POST para operaciones de escritura (Incidencias y Usuarios)
+            if (action === 'saveIncidencia' || action === 'saveUser' || action === 'updateUser' || action === 'updateIncidenciaStatus') {
+                options.method = "POST";
+                options.body = JSON.stringify({ action: action, ...params });
+                options.headers = { "Content-Type": "text/plain;charset=utf-8" }; 
+            } else {
+                // Usar GET para consultas
+                options.method = "GET";
+                url.searchParams.append("action", action);
+                for (let key in params) {
+                    url.searchParams.append(key, params[key]);
+                }
+            }
+
+            try {
+                const response = await fetch(url.toString(), options);
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error("API Error:", error);
+                return { success: false, message: "Error de red al conectar con el servidor." };
+            }
+        }
+
+        // ==========================================
+        // UTILIDADES UI
+        // ==========================================
+        function showLoader(show, text = "Procesando...") {
+            const loader = document.getElementById('main-loader');
+            if (show) {
+                loader.querySelector('h2').innerText = text;
+                loader.classList.remove('hidden');
+            } else {
+                loader.classList.add('hidden');
+            }
+        }
+
+        const formatMoney = (amount) => {
+            return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(amount);
+        };
+
+        const formatDate = (dateString) => {
+            if(!dateString) return '';
+            const d = new Date(dateString);
+            return d.toLocaleDateString('es-MX') + ' ' + d.toLocaleTimeString('es-MX', {hour: '2-digit', minute:'2-digit'});
+        };
+
+        // ==========================================
+        // AUTENTICACIÓN Y SEGURIDAD POR ROLES
+        // ==========================================
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const u = document.getElementById('login-user').value;
+            const p = document.getElementById('login-pass').value;
+
+            showLoader(true, "Autenticando...");
+            
+            const res = await apiCall('login', { user: u, pass: p });
+            showLoader(false);
+
+            if (res.success) {
+                AppState.currentUser = { user: u, ...res.data };
+                initApp();
+            } else {
+                Swal.fire({ icon: 'error', title: 'Acceso Denegado', text: res.message, confirmButtonColor: '#E31837' });
+            }
+        });
+
+        document.getElementById('btn-logout').addEventListener('click', () => {
+            AppState.currentUser = null;
+            document.getElementById('app-view').classList.add('hidden');
+            document.getElementById('app-view').classList.remove('flex'); // Quitar el layout flex
+            document.getElementById('login-view').classList.remove('hidden');
+            document.getElementById('login-form').reset();
+        });
+
+        // ==========================================
+        // INICIALIZACIÓN
+        // ==========================================
+        async function initApp() {
+            // Ocultar login y Mostrar contenedor principal
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('app-view').classList.remove('hidden');
+            document.getElementById('app-view').classList.add('flex'); // ACTIVAR FLEXBOX (LA CORRECCIÓN VISUAL)
+            
+            // Set User Info
+            document.getElementById('user-initial').innerText = (AppState.currentUser.nombre || "U").charAt(0).toUpperCase();
+            document.getElementById('user-name').innerText = AppState.currentUser.nombre;
+            document.getElementById('user-role').innerText = AppState.currentUser.rol;
+
+            // -------- LÓGICA DE ROLES (ADMIN VS AUDITOR) --------
+            if (AppState.currentUser.rol === 'Administrador') {
+                // Mostrar menús de Administrador
+                document.getElementById('nav-users').classList.remove('hidden');
+                document.getElementById('nav-users').classList.add('flex');
+                
+                document.getElementById('nav-history').classList.remove('hidden');
+                document.getElementById('nav-history').classList.add('flex');
+                
+                document.getElementById('nav-reportes').classList.remove('hidden');
+                document.getElementById('nav-reportes').classList.add('flex');
+            } else {
+                // Ocultar menús para el Auditor (Solo ve Dashboard y Captura)
+                document.getElementById('nav-history').classList.add('hidden');
+                document.getElementById('nav-history').classList.remove('flex');
+                
+                document.getElementById('nav-reportes').classList.add('hidden');
+                document.getElementById('nav-reportes').classList.remove('flex');
+                
+                document.getElementById('nav-users').classList.add('hidden');
+                document.getElementById('nav-users').classList.remove('flex');
+            }
+
+            // Set current datetime for capture
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            document.getElementById('cap-datetime').value = now.toISOString().slice(0,16);
+
+            showLoader(true, "Cargando catálogos...");
+            // Cargar Áreas
+            const resAreas = await apiCall('getAreas');
+            if (resAreas.success) {
+                AppState.areas = resAreas.data;
+                const selectArea = document.getElementById('cap-area');
+                const filterArea = document.getElementById('hist-filter-area');
+                
+                AppState.areas.forEach(area => {
+                    selectArea.add(new Option(area, area));
+                    filterArea.add(new Option(area, area));
+                });
+            }
+            showLoader(false);
+
+            // Cargar vista inicial
+            if(AppState.currentUser.rol === 'Administrador') {
+                switchView('view-dashboard');
+            } else {
+                switchView('view-capture'); // El auditor aterriza directo en la captura
+            }
+        }
+
+        // ==========================================
+        // NAVEGACIÓN
+        // ==========================================
+        document.querySelectorAll('.sidebar-item').forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                
+                const targetId = e.currentTarget.getAttribute('data-target');
+                if(!targetId) return;
+
+                // Ocultar todas las secciones dentro de <main>
+                document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+                document.querySelectorAll('.sidebar-item').forEach(s => s.classList.remove('active'));
+                
+                // Mostrar objetivo
+                document.getElementById(targetId).classList.remove('hidden');
+                e.currentTarget.classList.add('active');
+
+                // Acciones específicas al cargar vista
+                if (targetId === 'view-history') loadHistory();
+                if (targetId === 'view-dashboard') loadDashboard();
+                if (targetId === 'view-users') loadUsuarios();
+                if (targetId === 'view-reportes') loadReportes();
+
+                // Cerrar menú móvil si está abierto
+                if(window.innerWidth < 768) {
+                    document.getElementById('sidebar').classList.add('-translate-x-full');
+                }
+            });
+        });
+
+        // Mobile menu toggle
+        document.getElementById('btn-mobile-menu').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        function switchView(viewId) {
+            const btn = document.querySelector(`a[data-target="${viewId}"]`);
+            if(btn) btn.click();
+        }
+
+        // ==========================================
+        // LÓGICA DE CAPTURA
+        // ==========================================
+        const selArea = document.getElementById('cap-area');
+        const selMotivo = document.getElementById('cap-motivo');
+
+        selArea.addEventListener('change', async (e) => {
+            const area = e.target.value;
+            selMotivo.innerHTML = '<option value="">Cargando...</option>';
+            selMotivo.disabled = true;
+
+            if (area) {
+                if (!AppState.tiposIncidencia[area]) {
+                    const res = await apiCall('getTiposIncidencia', { area: area });
+                    if(res.success) AppState.tiposIncidencia[area] = res.data;
+                }
+                
+                selMotivo.innerHTML = '<option value="">Seleccione motivo...</option>';
+                if(AppState.tiposIncidencia[area]) {
+                    AppState.tiposIncidencia[area].forEach(t => selMotivo.add(new Option(t, t)));
+                    selMotivo.disabled = false;
+                }
+            } else {
+                selMotivo.innerHTML = '<option value="">Primero seleccione área...</option>';
+            }
+        });
+
+        // Autocompletar Empleado
+        let debounceEmp;
+        const numEmpInput = document.getElementById('cap-emp-num');
+        numEmpInput.addEventListener('input', (e) => {
+            clearTimeout(debounceEmp);
+            const id = e.target.value;
+            if (id.length > 3) {
+                const spinner = document.getElementById('spinner-emp');
+                spinner.classList.remove('hidden');
+                
+                debounceEmp = setTimeout(async () => {
+                    const empRes = await apiCall('getEmpleado', { numEmp: id });
+                    spinner.classList.add('hidden');
+                    
+                    if(empRes.success) {
+                        document.getElementById('cap-emp-nombre').value = empRes.data.nombre;
+                        document.getElementById('cap-emp-area').value = empRes.data.area;
+                        document.getElementById('cap-emp-subg').value = empRes.data.subgerente || "";
+                        document.getElementById('cap-emp-sup').value = empRes.data.supervisor || "";
+                    } else {
+                        document.getElementById('cap-emp-nombre').value = "No encontrado";
+                        document.getElementById('cap-emp-area').value = "";
+                        document.getElementById('cap-emp-subg').value = "";
+                        document.getElementById('cap-emp-sup').value = "";
+                    }
+                }, 800);
+            }
+        });
+
+        // Autocompletar Material y Carrito
+        let debounceMat;
+        let matActual = null;
+        const numMatInput = document.getElementById('cap-mat-num');
+        const btnAddMat = document.getElementById('btn-add-mat');
+
+        numMatInput.addEventListener('input', (e) => {
+            clearTimeout(debounceMat);
+            const id = e.target.value;
+            matActual = null;
+            btnAddMat.disabled = true;
+
+            if (id.length > 3) {
+                const spinner = document.getElementById('spinner-mat');
+                spinner.classList.remove('hidden');
+                
+                debounceMat = setTimeout(async () => {
+                    const matRes = await apiCall('getMaterial', { numMat: id });
+                    spinner.classList.add('hidden');
+                    
+                    if(matRes.success) {
+                        document.getElementById('cap-mat-desc').value = matRes.data.desc;
+                        document.getElementById('cap-mat-precio').value = formatMoney(matRes.data.precio);
+                        matActual = { numMat: id, desc: matRes.data.desc, precio: matRes.data.precio };
+                        btnAddMat.disabled = false;
+                    } else {
+                        document.getElementById('cap-mat-desc').value = "No encontrado";
+                        document.getElementById('cap-mat-precio').value = "";
+                    }
+                }, 800);
+            }
+        });
+
+        btnAddMat.addEventListener('click', () => {
+            if(matActual) {
+                const qty = parseInt(document.getElementById('cap-mat-qty').value) || 1;
+                listaMateriales.push({
+                    ...matActual,
+                    qty: qty,
+                    total: matActual.precio * qty
+                });
+                renderListaMateriales();
+                
+                numMatInput.value = "";
+                document.getElementById('cap-mat-desc').value = "";
+                document.getElementById('cap-mat-precio').value = "";
+                document.getElementById('cap-mat-qty').value = "1";
+                btnAddMat.disabled = true;
+                matActual = null;
+                numMatInput.focus();
+            }
+        });
+
+        function renderListaMateriales() {
+            const tbody = document.getElementById('lista-materiales-body');
+            tbody.innerHTML = "";
+            let granTotal = 0;
+
+            if(listaMateriales.length === 0) {
+                tbody.innerHTML = '<tr id="empty-mat-row"><td colspan="5" class="px-3 py-4 text-center text-gray-400 italic">No hay materiales agregados</td></tr>';
+            } else {
+                listaMateriales.forEach((m, index) => {
+                    granTotal += m.total;
+                    const tr = document.createElement('tr');
+                    tr.className = "border-b hover:bg-gray-50";
+                    tr.innerHTML = `
+                        <td class="px-3 py-2"><div class="font-medium text-gray-800">${m.numMat}</div><div class="text-xs">${m.desc}</div></td>
+                        <td class="px-3 py-2 text-center">${m.qty}</td>
+                        <td class="px-3 py-2 text-right">${formatMoney(m.precio)}</td>
+                        <td class="px-3 py-2 text-right font-medium text-gray-800">${formatMoney(m.total)}</td>
+                        <td class="px-3 py-2 text-center">
+                            <button type="button" onclick="removeMat(${index})" class="text-red-500 hover:text-red-700"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+            document.getElementById('gran-total-display').innerText = formatMoney(granTotal);
+        }
+
+        window.removeMat = function(index) {
+            listaMateriales.splice(index, 1);
+            renderListaMateriales();
+        };
+
+        // Guardar Incidencia Completa
+        document.getElementById('form-capture').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!document.getElementById('cap-emp-nombre').value || document.getElementById('cap-emp-nombre').value === "No encontrado") {
+                Swal.fire('Error', 'Debe ingresar un número de empleado válido', 'warning');
+                return;
+            }
+            if (listaMateriales.length === 0) {
+                Swal.fire('Error', 'Debe agregar al menos un material auditado a la lista', 'warning');
+                return;
+            }
+
+            Swal.fire({
+                title: '¿Guardar Incidencia?',
+                text: "Se registrará en la base de datos",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#E31837',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Sí, guardar'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    showLoader(true, "Registrando incidencia...");
+                    
+                    const payload = {
+                        auditor: AppState.currentUser.user,
+                        area: selArea.value,
+                        numEmp: numEmpInput.value,
+                        empleado: document.getElementById('cap-emp-nombre').value,
+                        empArea: document.getElementById('cap-emp-area').value,
+                        subgerente: document.getElementById('cap-emp-subg').value,
+                        supervisor: document.getElementById('cap-emp-sup').value,
+                        materiales: listaMateriales,
+                        motivo: selMotivo.value,
+                        observaciones: document.getElementById('cap-obs').value || ''
+                    };
+
+                    const saveRes = await apiCall('saveIncidencia', payload);
+                    showLoader(false);
+
+                    if (saveRes.success) {
+                        Swal.fire({
+                            title: '¡Guardado!',
+                            html: `Folio generado: <b>${saveRes.data.folio}</b><br>Costo Total: <b>${formatMoney(saveRes.data.costoTotal)}</b>`,
+                            icon: 'success',
+                            confirmButtonColor: '#001952'
+                        });
+                        
+                        document.getElementById('form-capture').reset();
+                        document.getElementById('cap-emp-nombre').value = '';
+                        document.getElementById('cap-emp-area').value = '';
+                        document.getElementById('cap-emp-subg').value = '';
+                        document.getElementById('cap-emp-sup').value = '';
+                        listaMateriales = [];
+                        renderListaMateriales();
+                        
+                        // Refrescar historial si está cargado
+                        if(AppState.incidencias.length > 0) loadHistory();
+                    } else {
+                        Swal.fire('Error', 'Hubo un problema al guardar: ' + saveRes.message, 'error');
+                    }
+                }
+            });
+        });
+
+        document.getElementById('btn-clear-form').addEventListener('click', () => {
+            document.getElementById('form-capture').reset();
+            document.getElementById('cap-emp-nombre').value = '';
+            document.getElementById('cap-emp-area').value = '';
+            document.getElementById('cap-emp-subg').value = '';
+            document.getElementById('cap-emp-sup').value = '';
+            listaMateriales = [];
+            renderListaMateriales();
+        });
+
+
+        // ==========================================
+        // LÓGICA DE HISTÓRICO
+        // ==========================================
+        async function loadHistory() {
+            showLoader(true, "Cargando historial...");
+            const res = await apiCall('getAllIncidencias');
+            showLoader(false);
+
+            if(res.success) {
+                AppState.incidencias = res.data;
+                renderHistory();
+            } else {
+                Swal.fire('Error', res.message, 'error');
+            }
+        }
+
+        function renderHistory() {
+            const tbody = document.getElementById('history-table-body');
+            tbody.innerHTML = '';
+            
+            const searchTerm = document.getElementById('hist-search').value.toLowerCase();
+            const filterArea = document.getElementById('hist-filter-area').value;
+
+            // Agrupar por folio 
+            let grouped = {};
+            AppState.incidencias.forEach(inc => {
+                if(!grouped[inc.folio]) {
+                    grouped[inc.folio] = { ...inc, costoTotalAgrupado: 0, materialesArr: [] };
+                }
+                grouped[inc.folio].costoTotalAgrupado += parseFloat(inc.costoTotal || 0);
+                grouped[inc.folio].materialesArr.push(inc.material);
+            });
+
+            let displayData = Object.values(grouped).reverse();
+
+            if (searchTerm || filterArea) {
+                displayData = displayData.filter(inc => {
+                    const matchSearch = inc.folio.toLowerCase().includes(searchTerm) || inc.empleado.toLowerCase().includes(searchTerm);
+                    const matchArea = filterArea === "" || inc.area === filterArea;
+                    return matchSearch && matchArea;
+                });
+            }
+
+            displayData.forEach(inc => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50";
+                let badgeColor = inc.estatus === 'Abierta' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800';
+
+                // Botón dinámico para cambiar estatus
+                let btnEstatusHtml = `<button onclick="cambiarEstatus('${inc.folio}', '${inc.estatus}')" title="${inc.estatus === 'Abierta' ? 'Cerrar Incidencia' : 'Reabrir Incidencia'}" class="${inc.estatus === 'Abierta' ? 'text-green-600 hover:text-green-800 bg-green-50' : 'text-yellow-600 hover:text-yellow-800 bg-yellow-50'} p-2 rounded-full transition-colors mr-1"><i class="fa-solid ${inc.estatus === 'Abierta' ? 'fa-check' : 'fa-rotate-left'}"></i></button>`;
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="font-medium text-gray-900">${inc.folio}</div>
+                        <div class="text-xs text-gray-500">${formatDate(inc.fecha)}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-sm text-gray-900">${inc.area}</div>
+                        <div class="text-xs text-gray-500 truncate w-48" title="${inc.motivo}">${inc.motivo}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-sm text-gray-900">${inc.empleado}</div>
+                        <div class="text-xs text-gray-500">Sup: ${inc.supervisor || '-'}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap font-medium text-petcoRed">
+                        ${formatMoney(inc.costoTotalAgrupado)}
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${badgeColor}">
+                            ${inc.estatus}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-center text-sm font-medium flex justify-center">
+                        ${btnEstatusHtml}
+                        <button onclick="descargarPDF('${inc.folio}')" title="Descargar PDF" class="text-red-600 hover:text-red-800 bg-red-50 p-2 rounded-full transition-colors mr-1"><i class="fa-solid fa-file-pdf"></i></button>
+                        <button onclick="verDetallesIncidencia('${inc.folio}')" title="Ver Detalles" class="text-petcoBlue hover:text-blue-900 bg-blue-50 p-2 rounded-full transition-colors"><i class="fa-solid fa-eye"></i></button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('hist-count').innerText = `Mostrando ${displayData.length} folios únicos`;
+        }
+
+        document.getElementById('hist-search').addEventListener('input', renderHistory);
+        document.getElementById('hist-filter-area').addEventListener('change', renderHistory);
+
+        // Cambiar Estatus
+        window.cambiarEstatus = function(folio, estatusActual) {
+            const nuevoEstatus = estatusActual === 'Abierta' ? 'Cerrada' : 'Abierta';
+            Swal.fire({
+                title: `¿Marcar como ${nuevoEstatus}?`,
+                text: `El folio ${folio} cambiará su estatus.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#001952',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Sí, cambiar'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    showLoader(true, "Actualizando estatus...");
+                    const res = await apiCall('updateIncidenciaStatus', { folio: folio, nuevoEstatus: nuevoEstatus });
+                    showLoader(false);
+                    if(res.success) {
+                        Swal.fire('¡Actualizado!', res.message, 'success');
+                        loadHistory();
+                    } else {
+                        Swal.fire('Error', res.message, 'error');
+                    }
+                }
+            });
+        };
+
+        // Ver Detalles Modal
+        window.verDetallesIncidencia = function(folio) {
+            const materialesDelFolio = AppState.incidencias.filter(i => i.folio === folio);
+            if(materialesDelFolio.length === 0) return;
+            
+            const base = materialesDelFolio[0];
+            let granTotal = 0;
+            let matHtml = materialesDelFolio.map(m => {
+                granTotal += parseFloat(m.costoTotal);
+                return `<li class="border-b py-2 text-sm flex justify-between">
+                            <span class="text-gray-700 w-3/4 truncate pr-2" title="${m.material}">${m.material}</span>
+                            <span class="font-semibold text-gray-900 shrink-0">${formatMoney(m.costoTotal)}</span>
+                        </li>`;
+            }).join('');
+
+            const htmlContent = `
+                <div class="text-left space-y-4">
+                    <div class="flex justify-between items-start border-b pb-3">
+                        <div>
+                            <span class="text-xs text-gray-500 block">Fecha y Hora</span>
+                            <span class="font-medium text-sm">${formatDate(base.fecha)}</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-gray-500 block">Área / Motivo</span>
+                            <span class="font-medium text-petcoBlue text-sm">${base.area}</span><br>
+                            <span class="text-xs">${base.motivo}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                        <span class="font-bold text-petcoBlue block text-xs mb-1 uppercase tracking-wide"><i class="fa-solid fa-user-tag mr-1"></i>Personal Involucrado</span>
+                        <div class="font-medium text-sm">${base.empleado} <span class="text-gray-500 font-normal">(No. ${base.numEmp}) - ${base.empArea || ''}</span></div>
+                        <div class="text-xs text-gray-600 mt-2 grid grid-cols-2 gap-2">
+                            <div><span class="font-semibold block">Subgerente:</span> ${base.subgerente || '-'}</div>
+                            <div><span class="font-semibold block">Supervisor:</span> ${base.supervisor || '-'}</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="font-bold text-gray-700 block text-xs mb-2 uppercase border-b pb-1">Materiales Auditados (${materialesDelFolio.length})</span>
+                        <ul class="max-h-40 overflow-y-auto pr-2 bg-gray-50 p-2 rounded border border-gray-100">
+                            ${matHtml}
+                        </ul>
+                        <div class="flex justify-between items-center mt-3 pt-2 border-t">
+                            <span class="font-bold text-gray-600">GRAN TOTAL</span>
+                            <span class="font-bold text-xl text-petcoRed">${formatMoney(granTotal)}</span>
+                        </div>
+                    </div>
+
+                    ${base.observaciones ? `<div class="bg-yellow-50 p-3 rounded text-sm text-gray-700 border border-yellow-200"><b class="block text-xs uppercase text-yellow-800 mb-1">Observaciones:</b> ${base.observaciones}</div>` : ''}
+                    <div class="text-xs text-gray-400 text-right mt-2">Auditor: ${base.auditor}</div>
+                </div>
+            `;
+
+            Swal.fire({
+                title: `<span class="text-xl font-bold">Folio: ${folio}</span>`,
+                html: htmlContent,
+                width: '600px',
+                confirmButtonText: 'Cerrar',
+                confirmButtonColor: '#001952',
+                customClass: { popup: 'rounded-xl' }
+            });
+        };
+
+        // ==========================================
+        // EXPORTAR A PDF CON FIRMAS
+        // ==========================================
+        window.descargarPDF = function(folio) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            const materialesDelFolio = AppState.incidencias.filter(i => i.folio === folio);
+            if(materialesDelFolio.length === 0) return;
+            const base = materialesDelFolio[0];
+
+            // 1. Membrete
+            doc.setFontSize(18);
+            doc.setTextColor(0, 25, 82); // Petco Blue
+            doc.text("CEDIS Petco - Reporte de Incidencia", 14, 20);
+            
+            doc.setFontSize(10);
+            doc.setTextColor(100);
+            doc.text("Folio: " + folio, 14, 28);
+            doc.text("Fecha: " + formatDate(base.fecha), 14, 33);
+            doc.text("Estatus: " + base.estatus, 14, 38);
+
+            // 2. Datos Generales
+            doc.setFontSize(12);
+            doc.setTextColor(0, 0, 0);
+            doc.setFont(undefined, 'bold');
+            doc.text("1. Detalles de Incidencia", 14, 50);
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(10);
+            doc.text("Área de Incidencia: " + base.area, 14, 58);
+            doc.text("Motivo: " + base.motivo, 14, 63);
+            doc.text("Auditor que elabora: " + base.auditor, 14, 68);
+
+            // 3. Personal
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text("2. Personal Involucrado", 14, 80);
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(10);
+            doc.text("Empleado: " + base.empleado + " (No. " + base.numEmp + ")", 14, 88);
+            doc.text("Área del Empleado: " + (base.empArea || 'N/A'), 14, 93);
+            doc.text("Supervisor: " + (base.supervisor || 'N/A'), 14, 98);
+            doc.text("Subgerente: " + (base.subgerente || 'N/A'), 14, 103);
+
+            // 4. Materiales (Tabla Automática)
+            let granTotal = 0;
+            const tableData = materialesDelFolio.map(m => {
+                granTotal += parseFloat(m.costoTotal);
+                return [
+                    m.material, 
+                    formatMoney(m.costoUnitario || 0), 
+                    formatMoney(m.costoTotal)
+                ];
+            });
+
+            // Fila de total
+            tableData.push(["", "GRAN TOTAL:", formatMoney(granTotal)]);
+
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text("3. Material Auditado", 14, 115);
+            doc.setFont(undefined, 'normal');
+
+            doc.autoTable({
+                startY: 120,
+                head: [['Descripción del Material', 'Costo Unitario', 'Costo Total']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: { fillColor: [0, 25, 82], textColor: [255, 255, 255] },
+                styles: { fontSize: 9 },
+                didParseCell: function(data) {
+                    // Poner en rojo y negritas la última fila (Total)
+                    if (data.row.index === tableData.length - 1) {
+                        data.cell.styles.fontStyle = 'bold';
+                        data.cell.styles.textColor = [227, 24, 55]; // Petco Red
+                    }
+                }
+            });
+
+            let finalY = doc.lastAutoTable.finalY + 10;
+
+            // 5. Observaciones
+            if (base.observaciones) {
+                doc.setFontSize(11);
+                doc.setFont(undefined, 'bold');
+                doc.text("Observaciones:", 14, finalY);
+                doc.setFont(undefined, 'normal');
+                doc.setFontSize(10);
+                
+                // Cortar texto si es muy largo
+                var splitObs = doc.splitTextToSize(base.observaciones, 180);
+                doc.text(splitObs, 14, finalY + 7);
+                finalY += (splitObs.length * 5) + 10;
+            } else {
+                finalY += 10;
+            }
+
+            // Validar si necesitamos saltar a una hoja nueva para las firmas
+            if (finalY > 230) {
+                doc.addPage();
+                finalY = 30;
+            }
+
+            // 6. Sección de Firmas
+            doc.setFontSize(12);
+            doc.setFont(undefined, 'bold');
+            doc.text("4. Firmas de Conformidad", 14, finalY);
+            doc.setFont(undefined, 'normal');
+
+            finalY += 35; // Espacio vertical para que firmen con pluma
+
+            // Empleado (Izquierda)
+            doc.line(14, finalY, 64, finalY);
+            doc.setFontSize(8);
+            doc.text(base.empleado, 39, finalY + 5, { align: 'center' });
+            doc.setFont(undefined, 'bold');
+            doc.text("Empleado", 39, finalY + 9, { align: 'center' });
+
+            // Supervisor (Centro)
+            doc.setFont(undefined, 'normal');
+            doc.line(80, finalY, 130, finalY);
+            doc.text(base.supervisor || 'Supervisor', 105, finalY + 5, { align: 'center' });
+            doc.setFont(undefined, 'bold');
+            doc.text("Supervisor", 105, finalY + 9, { align: 'center' });
+
+            // Subgerente (Derecha)
+            doc.setFont(undefined, 'normal');
+            doc.line(146, finalY, 196, finalY);
+            doc.text(base.subgerente || 'Subgerente', 171, finalY + 5, { align: 'center' });
+            doc.setFont(undefined, 'bold');
+            doc.text("Subgerente", 171, finalY + 9, { align: 'center' });
+
+            // Ejecutar descarga
+            doc.save(`Incidencia_${folio}.pdf`);
+        };
+
+
+        function exportToExcel() {
+            if(AppState.incidencias.length === 0) return Swal.fire('Aviso', 'No hay datos para exportar', 'info');
+            const ws = XLSX.utils.json_to_sheet(AppState.incidencias);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Incidencias");
+            XLSX.writeFile(wb, `Reporte_Incidencias_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        // ==========================================
+        // LÓGICA DE REPORTES EXPORTABLES
+        // ==========================================
+        async function loadReportes() {
+            if(AppState.incidencias.length === 0) {
+                showLoader(true, "Cargando datos para reportes...");
+                const res = await apiCall('getAllIncidencias');
+                showLoader(false);
+                if(res.success) AppState.incidencias = res.data;
+                else return Swal.fire('Error', res.message, 'error');
+            }
+            
+            // Llenar select de Años de manera dinámica desde la base de datos
+            const years = [...new Set(AppState.incidencias.map(i => {
+                if(!i.fecha) return null;
+                const d = new Date(i.fecha);
+                return isNaN(d.getFullYear()) ? null : d.getFullYear();
+            }).filter(y => y !== null))].sort((a,b)=>b-a);
+            
+            const selYear = document.getElementById('rep-year');
+            selYear.innerHTML = '<option value="">Todos los Años</option>';
+            years.forEach(y => selYear.add(new Option(y, y)));
+
+            // Llenar select de Áreas si está vacío
+            const selArea = document.getElementById('rep-area');
+            if(selArea.options.length <= 1) {
+                AppState.areas.forEach(a => selArea.add(new Option(a, a)));
+            }
+            
+            updateReportSummary();
+        }
+
+        window.updateReportSummary = function() {
+            const data = getFilteredReportData();
+            document.getElementById('rep-count').innerText = data.length;
+            const totalCosto = data.reduce((sum, item) => sum + parseFloat(item.costoTotal || 0), 0);
+            document.getElementById('rep-total').innerText = formatMoney(totalCosto);
+        }
+
+        function getFilteredReportData() {
+            const month = document.getElementById('rep-month').value;
+            const year = document.getElementById('rep-year').value;
+            const area = document.getElementById('rep-area').value;
+
+            return AppState.incidencias.filter(inc => {
+                if(!inc.fecha) return false;
+                const d = new Date(inc.fecha);
+                const m = d.getMonth().toString();
+                const y = d.getFullYear().toString();
+
+                const matchMonth = month === "" || m === month;
+                const matchYear = year === "" || y === year;
+                const matchArea = area === "" || inc.area === area;
+
+                return matchMonth && matchYear && matchArea;
+            });
+        }
+
+        window.exportReportToExcel = function() {
+            const data = getFilteredReportData();
+            if(data.length === 0) return Swal.fire('Aviso', 'No hay registros que coincidan con estos filtros.', 'info');
+            
+            // Limpiar y ordenar datos para el excel
+            const excelData = data.map(i => ({
+                'Folio': i.folio,
+                'Fecha': formatDate(i.fecha),
+                'Estatus': i.estatus,
+                'Área': i.area,
+                'Motivo': i.motivo,
+                'Num Empleado': i.numEmp,
+                'Nombre Empleado': i.empleado,
+                'Área Empleado': i.empArea,
+                'Subgerente': i.subgerente,
+                'Supervisor': i.supervisor,
+                'Material': i.material,
+                'Costo Unitario': parseFloat(i.costoUnitario || 0),
+                'Costo Total': parseFloat(i.costoTotal || 0),
+                'Auditor': i.auditor,
+                'Observaciones': i.observaciones
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(excelData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Reporte Filtrado");
+            
+            // Generar nombre de archivo dinámico
+            let name = "Reporte_Petco";
+            const y = document.getElementById('rep-year').value;
+            const mSelect = document.getElementById('rep-month');
+            const mText = mSelect.options[mSelect.selectedIndex].text;
+            if(mSelect.value !== "") name += `_${mText}`;
+            if(y !== "") name += `_${y}`;
+            if(y === "" && mSelect.value === "") name += `_General`;
+            
+            XLSX.writeFile(wb, `${name}.xlsx`);
+        }
+
+        // ==========================================
+        // LÓGICA DE DASHBOARD
+        // ==========================================
+        let chart1, chart2;
+        async function loadDashboard() {
+            showLoader(true, "Actualizando dashboard...");
+            const res = await apiCall('getAllIncidencias');
+            showLoader(false);
+
+            if(res.success) {
+                AppState.incidencias = res.data;
+                
+                const foliosUnicos = [...new Set(AppState.incidencias.map(i => i.folio))];
+                document.getElementById('kpi-total').innerText = foliosUnicos.length;
+                
+                const total = AppState.incidencias.reduce((sum, i) => sum + parseFloat(i.costoTotal || 0), 0);
+                document.getElementById('kpi-costo').innerText = formatMoney(total);
+                
+                let abiertas = 0;
+                foliosUnicos.forEach(f => {
+                    const first = AppState.incidencias.find(i => i.folio === f);
+                    if(first && first.estatus === 'Abierta') abiertas++;
+                });
+
+                document.getElementById('kpi-abiertas').innerText = abiertas;
+                document.getElementById('kpi-cerradas').innerText = foliosUnicos.length - abiertas;
+
+                renderCharts();
+            }
+        }
+
+        function renderCharts() {
+            let areasTotal = {};
+            AppState.incidencias.forEach(i => {
+                areasTotal[i.area] = (areasTotal[i.area] || 0) + parseFloat(i.costoTotal || 0);
+            });
+
+            let empTotal = {};
+            AppState.incidencias.forEach(i => {
+                empTotal[i.empleado] = (empTotal[i.empleado] || 0) + parseFloat(i.costoTotal || 0);
+            });
+            let empSorted = Object.entries(empTotal).sort((a,b) => b[1] - a[1]).slice(0,5);
+
+            if(chart1) chart1.destroy();
+            const ctx1 = document.getElementById('chartArea').getContext('2d');
+            chart1 = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(areasTotal),
+                    datasets: [{
+                        label: 'Costo de Merma',
+                        data: Object.values(areasTotal),
+                        backgroundColor: '#002855',
+                        borderRadius: 4
+                    }]
+                },
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            if(chart2) chart2.destroy();
+            const ctx2 = document.getElementById('chartPareto').getContext('2d');
+            chart2 = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: empSorted.map(e => e[0].split(' ').slice(0,2).join(' ')), // Primeros 2 nombres
+                    datasets: [{
+                        data: empSorted.map(e => e[1]),
+                        backgroundColor: ['#E31837', '#002855', '#F59E0B', '#10B981', '#6366F1']
+                    }]
+                },
+                options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } } } }
+            });
+        }
+
+        // ==========================================
+        // LÓGICA DE USUARIOS
+        // ==========================================
+        async function loadUsuarios() {
+            showLoader(true, "Cargando usuarios...");
+            const res = await apiCall('getUsuarios');
+            showLoader(false);
+
+            if(res.success) {
+                AppState.usuarios = res.data;
+                const tbody = document.getElementById('users-table-body');
+                tbody.innerHTML = '';
+                
+                res.data.forEach(u => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50";
+                    let badge = u.estatus === 'Activo' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+                    tr.innerHTML = `
+                        <td class="px-4 py-3">
+                            <div class="font-medium text-gray-900">${u.usuario}</div>
+                            <div class="text-xs text-gray-500">${u.nombre} (${u.numEmp})</div>
+                        </td>
+                        <td class="px-4 py-3 text-sm">
+                            <div class="font-medium">${u.rol}</div>
+                            <div class="text-xs text-gray-500">${u.area}</div>
+                        </td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 text-xs font-semibold rounded-full ${badge}">${u.estatus}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center space-x-3">
+                            <button onclick="cambiarPasswordUsuario('${u.usuario}')" class="text-blue-500 hover:text-blue-700" title="Cambiar Contraseña"><i class="fa-solid fa-key"></i></button>
+                            <button onclick="changeUserStatus('${u.usuario}', '${u.estatus === 'Activo' ? 'Inactivo' : 'Activo'}')" class="${u.estatus === 'Activo' ? 'text-red-500 hover:text-red-700' : 'text-green-500 hover:text-green-700'}" title="${u.estatus === 'Activo' ? 'Desactivar' : 'Activar'}"><i class="fa-solid fa-power-off"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        document.getElementById('btn-search-us-emp').addEventListener('click', async () => {
+            const num = document.getElementById('us-emp-num').value;
+            if(!num) return;
+            showLoader(true, "Buscando...");
+            const res = await apiCall('getEmpleado', { numEmp: num });
+            showLoader(false);
+            if(res.success) {
+                document.getElementById('us-nombre').value = res.data.nombre;
+                document.getElementById('us-area').value = res.data.area;
+            } else {
+                Swal.fire('No encontrado', 'Empleado no existe en plantilla', 'warning');
+            }
+        });
+
+        document.getElementById('form-user').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                numEmp: document.getElementById('us-emp-num').value,
+                nombre: document.getElementById('us-nombre').value,
+                area: document.getElementById('us-area').value,
+                rol: document.getElementById('us-rol').value,
+                usuario: document.getElementById('us-user').value,
+                password: document.getElementById('us-pass').value
+            };
+
+            showLoader(true, "Creando usuario...");
+            const res = await apiCall('saveUser', payload);
+            showLoader(false);
+
+            if(res.success) {
+                Swal.fire('Éxito', res.message, 'success');
+                document.getElementById('form-user').reset();
+                loadUsuarios();
+            } else {
+                Swal.fire('Error', res.message, 'error');
+            }
+        });
+
+        window.changeUserStatus = async function(usuario, nuevoEstatus) {
+            if(usuario === AppState.currentUser.user) return Swal.fire('Error', 'No puedes desactivar tu propio usuario', 'error');
+            
+            showLoader(true, "Actualizando...");
+            const res = await apiCall('updateUser', { actionType: 'status', usuario: usuario, estatus: nuevoEstatus });
+            showLoader(false);
+            
+            if(res.success) loadUsuarios();
+            else Swal.fire('Error', res.message, 'error');
+        };
+
+        window.cambiarPasswordUsuario = async function(usuario) {
+            const { value: newPassword } = await Swal.fire({
+                title: `Nueva contraseña para ${usuario}`,
+                input: 'password',
+                inputPlaceholder: 'Ingresa la nueva contraseña',
+                showCancelButton: true,
+                confirmButtonColor: '#001952',
+                cancelButtonColor: '#6b7280',
+                inputValidator: (value) => {
+                    if (!value) return '¡Debes ingresar una contraseña!';
+                    if (value.length < 4) return 'La contraseña debe tener al menos 4 caracteres';
+                }
+            });
+
+            if (newPassword) {
+                showLoader(true, "Actualizando contraseña...");
+                const res = await apiCall('updateUser', { actionType: 'password', usuario: usuario, newPassword: newPassword });
+                showLoader(false);
+                
+                if(res.success) Swal.fire('¡Actualizado!', 'La contraseña se guardó correctamente.', 'success');
+                else Swal.fire('Error', res.message, 'error');
+            }
+        };
+
+    </script>
+</body>
+</html>
