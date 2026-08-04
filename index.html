@@ -200,13 +200,53 @@
                         </button>
                     </div>
 
+                    <!-- Barra de Filtros Dinámicos -->
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">Año</label>
+                            <select id="dash-year" onchange="updateDashboardUI()" class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-petcoBlue">
+                                <option value="">Todos</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">Mes</label>
+                            <select id="dash-month" onchange="updateDashboardUI()" class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-petcoBlue">
+                                <option value="">Todos</option>
+                                <option value="0">Enero</option>
+                                <option value="1">Febrero</option>
+                                <option value="2">Marzo</option>
+                                <option value="3">Abril</option>
+                                <option value="4">Mayo</option>
+                                <option value="5">Junio</option>
+                                <option value="6">Julio</option>
+                                <option value="7">Agosto</option>
+                                <option value="8">Septiembre</option>
+                                <option value="9">Octubre</option>
+                                <option value="10">Noviembre</option>
+                                <option value="11">Diciembre</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">Área</label>
+                            <select id="dash-area" onchange="updateDashboardUI()" class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-petcoBlue">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-500 mb-1">Subgerente</label>
+                            <select id="dash-subg" onchange="updateDashboardUI()" class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-petcoBlue">
+                                <option value="">Todos</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <!-- Tarjetas KPI -->
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-blue-500">
                             <div class="text-sm font-medium text-gray-500">Total Incidencias</div>
                             <div class="mt-2 flex items-baseline gap-2">
                                 <span class="text-3xl font-bold text-gray-900" id="kpi-total">0</span>
-                                <span class="text-sm text-gray-500">Histórico</span>
+                                <span class="text-sm text-gray-500">Folios</span>
                             </div>
                         </div>
                         <div class="bg-white rounded-xl shadow-sm p-5 border-l-4 border-red-500">
@@ -229,18 +269,24 @@
                         </div>
                     </div>
 
-                    <!-- Gráficas -->
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div class="bg-white rounded-xl shadow-sm p-5">
+                    <!-- Gráficas (3 Tableros Visuales) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white rounded-xl shadow-sm p-5 lg:col-span-1">
                             <h3 class="text-base font-semibold text-gray-800 mb-4">Costo de Merma por Área</h3>
                             <div class="relative h-64 w-full">
                                 <canvas id="chartArea"></canvas>
                             </div>
                         </div>
-                        <div class="bg-white rounded-xl shadow-sm p-5">
-                            <h3 class="text-base font-semibold text-gray-800 mb-4">Pareto: Top Empleados (Costo)</h3>
+                        <div class="bg-white rounded-xl shadow-sm p-5 lg:col-span-1">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4">Top Empleados (por Costo)</h3>
                             <div class="relative h-64 w-full">
                                 <canvas id="chartPareto"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl shadow-sm p-5 lg:col-span-1">
+                            <h3 class="text-base font-semibold text-gray-800 mb-4">Top Empleados (por Piezas)</h3>
+                            <div class="relative h-64 w-full">
+                                <canvas id="chartPiezas"></canvas>
                             </div>
                         </div>
                     </div>
@@ -700,7 +746,7 @@
             // Ocultar login y Mostrar contenedor principal
             document.getElementById('login-view').classList.add('hidden');
             document.getElementById('app-view').classList.remove('hidden');
-            document.getElementById('app-view').classList.add('flex'); // ACTIVAR FLEXBOX (LA CORRECCIÓN VISUAL)
+            document.getElementById('app-view').classList.add('flex'); // ACTIVAR FLEXBOX
             
             // Set User Info
             document.getElementById('user-initial').innerText = (AppState.currentUser.nombre || "U").charAt(0).toUpperCase();
@@ -1016,7 +1062,6 @@
             renderListaMateriales();
         });
 
-
         // ==========================================
         // LÓGICA DE HISTÓRICO
         // ==========================================
@@ -1330,7 +1375,6 @@
             doc.save(`Incidencia_${folio}.pdf`);
         };
 
-
         function exportToExcel() {
             if(AppState.incidencias.length === 0) return Swal.fire('Aviso', 'No hay datos para exportar', 'info');
             const ws = XLSX.utils.json_to_sheet(AppState.incidencias);
@@ -1437,9 +1481,9 @@
         }
 
         // ==========================================
-        // LÓGICA DE DASHBOARD
+        // LÓGICA DE DASHBOARD CON FILTROS Y 3 GRÁFICAS
         // ==========================================
-        let chart1, chart2;
+        let chart1, chart2, chart3;
         async function loadDashboard() {
             showLoader(true, "Actualizando dashboard...");
             const res = await apiCall('getAllIncidencias');
@@ -1448,37 +1492,97 @@
             if(res.success) {
                 AppState.incidencias = res.data;
                 
-                const foliosUnicos = [...new Set(AppState.incidencias.map(i => i.folio))];
-                document.getElementById('kpi-total').innerText = foliosUnicos.length;
+                // Poblar selectores de filtros
+                const years = [...new Set(AppState.incidencias.map(i => {
+                    if(!i.fecha) return null;
+                    return new Date(i.fecha).getFullYear();
+                }).filter(y => y !== null))].sort((a,b)=>b-a);
                 
-                const total = AppState.incidencias.reduce((sum, i) => sum + parseFloat(i.costoTotal || 0), 0);
-                document.getElementById('kpi-costo').innerText = formatMoney(total);
-                
-                let abiertas = 0;
-                foliosUnicos.forEach(f => {
-                    const first = AppState.incidencias.find(i => i.folio === f);
-                    if(first && first.estatus === 'Abierta') abiertas++;
-                });
+                const selYear = document.getElementById('dash-year');
+                selYear.innerHTML = '<option value="">Todos</option>';
+                years.forEach(y => selYear.add(new Option(y, y)));
 
-                document.getElementById('kpi-abiertas').innerText = abiertas;
-                document.getElementById('kpi-cerradas').innerText = foliosUnicos.length - abiertas;
+                const selArea = document.getElementById('dash-area');
+                selArea.innerHTML = '<option value="">Todas</option>';
+                const areas = [...new Set(AppState.incidencias.map(i => i.area).filter(a => a))].sort();
+                areas.forEach(a => selArea.add(new Option(a, a)));
 
-                renderCharts();
+                const selSubg = document.getElementById('dash-subg');
+                selSubg.innerHTML = '<option value="">Todos</option>';
+                const subgs = [...new Set(AppState.incidencias.map(i => i.subgerente).filter(s => s))].sort();
+                subgs.forEach(s => selSubg.add(new Option(s, s)));
+
+                updateDashboardUI();
             }
         }
 
-        function renderCharts() {
+        window.updateDashboardUI = function() {
+            const year = document.getElementById('dash-year').value;
+            const month = document.getElementById('dash-month').value;
+            const area = document.getElementById('dash-area').value;
+            const subg = document.getElementById('dash-subg').value;
+
+            // Filtrado condicional en vivo
+            const filteredData = AppState.incidencias.filter(inc => {
+                if(!inc.fecha) return false;
+                const d = new Date(inc.fecha);
+                const m = d.getMonth().toString();
+                const y = d.getFullYear().toString();
+
+                const matchYear = year === "" || y === year;
+                const matchMonth = month === "" || m === month;
+                const matchArea = area === "" || inc.area === area;
+                const matchSubg = subg === "" || inc.subgerente === subg;
+
+                return matchYear && matchMonth && matchArea && matchSubg;
+            });
+            
+            // Actualizar tarjetas KPI con la data filtrada
+            const foliosUnicos = [...new Set(filteredData.map(i => i.folio))];
+            document.getElementById('kpi-total').innerText = foliosUnicos.length;
+            
+            const total = filteredData.reduce((sum, i) => sum + parseFloat(i.costoTotal || 0), 0);
+            document.getElementById('kpi-costo').innerText = formatMoney(total);
+            
+            let abiertas = 0;
+            foliosUnicos.forEach(f => {
+                const first = filteredData.find(i => i.folio === f);
+                if(first && first.estatus === 'Abierta') abiertas++;
+            });
+
+            document.getElementById('kpi-abiertas').innerText = abiertas;
+            document.getElementById('kpi-cerradas').innerText = foliosUnicos.length - abiertas;
+
+            renderCharts(filteredData);
+        }
+
+        function renderCharts(data) {
             let areasTotal = {};
-            AppState.incidencias.forEach(i => {
-                areasTotal[i.area] = (areasTotal[i.area] || 0) + parseFloat(i.costoTotal || 0);
+            let empTotalCosto = {};
+            let empTotalPiezas = {};
+
+            data.forEach(i => {
+                const costo = parseFloat(i.costoTotal || 0);
+                areasTotal[i.area] = (areasTotal[i.area] || 0) + costo;
+                
+                empTotalCosto[i.empleado] = (empTotalCosto[i.empleado] || 0) + costo;
+
+                // Extraer la cantidad de piezas del string del material. Ej: "1234 - Descripción (5 pzas)"
+                let piezas = 1;
+                const match = i.material ? i.material.match(/\((\d+)\s*pzas\)/i) : null;
+                if(match && match[1]) {
+                    piezas = parseInt(match[1]);
+                } else if(i.costoUnitario && costo) {
+                    piezas = Math.round(costo / parseFloat(i.costoUnitario)) || 1; // Respaldo matemático
+                }
+                
+                empTotalPiezas[i.empleado] = (empTotalPiezas[i.empleado] || 0) + piezas;
             });
 
-            let empTotal = {};
-            AppState.incidencias.forEach(i => {
-                empTotal[i.empleado] = (empTotal[i.empleado] || 0) + parseFloat(i.costoTotal || 0);
-            });
-            let empSorted = Object.entries(empTotal).sort((a,b) => b[1] - a[1]).slice(0,5);
+            let empSortedCosto = Object.entries(empTotalCosto).sort((a,b) => b[1] - a[1]).slice(0,5);
+            let empSortedPiezas = Object.entries(empTotalPiezas).sort((a,b) => b[1] - a[1]).slice(0,5);
 
+            // Gráfica 1: Barras por área
             if(chart1) chart1.destroy();
             const ctx1 = document.getElementById('chartArea').getContext('2d');
             chart1 = new Chart(ctx1, {
@@ -1495,15 +1599,31 @@
                 options: { maintainAspectRatio: false, plugins: { legend: { display: false } } }
             });
 
+            // Gráfica 2: Doughnut Top Empleados por Costo
             if(chart2) chart2.destroy();
             const ctx2 = document.getElementById('chartPareto').getContext('2d');
             chart2 = new Chart(ctx2, {
                 type: 'doughnut',
                 data: {
-                    labels: empSorted.map(e => e[0].split(' ').slice(0,2).join(' ')), // Primeros 2 nombres
+                    labels: empSortedCosto.map(e => e[0].split(' ').slice(0,2).join(' ')), // Primeros 2 nombres
                     datasets: [{
-                        data: empSorted.map(e => e[1]),
+                        data: empSortedCosto.map(e => e[1]),
                         backgroundColor: ['#E31837', '#002855', '#F59E0B', '#10B981', '#6366F1']
+                    }]
+                },
+                options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } } } }
+            });
+
+            // Gráfica 3: Doughnut Top Empleados por Piezas
+            if(chart3) chart3.destroy();
+            const ctx3 = document.getElementById('chartPiezas').getContext('2d');
+            chart3 = new Chart(ctx3, {
+                type: 'doughnut',
+                data: {
+                    labels: empSortedPiezas.map(e => e[0].split(' ').slice(0,2).join(' ')), 
+                    datasets: [{
+                        data: empSortedPiezas.map(e => e[1]),
+                        backgroundColor: ['#10B981', '#F59E0B', '#E31837', '#002855', '#6366F1']
                     }]
                 },
                 options: { maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 10 } } } } }
